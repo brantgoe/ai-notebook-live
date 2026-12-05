@@ -3616,6 +3616,27 @@ test('a missing CLI offers a way to install it, not just a log', async () => {
   process.env.PATH = BRIDGE_HOME;
   process.env.HOME = BRIDGE_HOME;
   delete process.env.CLAUDE_CODE_EXECPATH;
+  // The list also has fixed system locations (/opt/homebrew/bin, /usr/local/bin,
+  // linuxbrew) that no environment variable moves, so a Homebrew install made
+  // this fail on the developer's machine while CI stayed green. Report every
+  // `claude` outside the test's own directory as absent, and nothing else.
+  const realStatSync = fs.statSync;
+  const realAccessSync = fs.accessSync;
+  const hidden = (p) =>
+    path.basename(String(p)) === 'claude' && !String(p).startsWith(BRIDGE_HOME + path.sep);
+  const absent = (p) =>
+    Object.assign(new Error(`ENOENT: no such file or directory, '${p}'`), { code: 'ENOENT', path: String(p) });
+  fs.statSync = function (p, options) {
+    if (hidden(p)) {
+      if (options && options.throwIfNoEntry === false) return undefined;
+      throw absent(p);
+    }
+    return realStatSync.apply(this, arguments);
+  };
+  fs.accessSync = function (p) {
+    if (hidden(p)) throw absent(p);
+    return realAccessSync.apply(this, arguments);
+  };
   const context = {
     subscriptions: [],
     secrets: { get: async () => undefined, store: async () => undefined, delete: async () => undefined },
@@ -3631,6 +3652,8 @@ test('a missing CLI offers a way to install it, not just a log', async () => {
     assert.ok(errors[0].items.includes('Install Claude Code'), 'offers the install');
     assert.ok(errors[0].items.includes('Set the claude path'), 'offers the escape hatch');
   } finally {
+    fs.statSync = realStatSync;
+    fs.accessSync = realAccessSync;
     process.env.PATH = saved.PATH;
     process.env.HOME = saved.HOME;
     if (saved.EXEC !== undefined) process.env.CLAUDE_CODE_EXECPATH = saved.EXEC;
