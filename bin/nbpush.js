@@ -382,8 +382,31 @@ async function main() {
   }
 
   if (args.dryRun) {
+    // Where the push would land is where --notebook resolves, not whichever
+    // notebook has focus. Printing /health's notebook named the focused one
+    // while the real push, carrying the hint, went elsewhere - a preview that
+    // names the wrong file. /cells resolves the hint exactly as a write does and
+    // refuses the same hints (none matching, several matching); to=0 asks for
+    // the answer without the cells.
+    let target = health.notebook;
+    if (args.notebook) {
+      if (!Array.isArray(health.supports) || !health.supports.includes('cells')) {
+        target = `unknown (this bridge is too old to resolve --notebook ${JSON.stringify(args.notebook)})`;
+      } else {
+        const res = await request(info, {
+          method: 'GET',
+          pathname: '/cells',
+          search: `notebook=${encodeURIComponent(args.notebook)}&to=0`,
+        });
+        if (res.status !== 200) {
+          process.stderr.write(`nbpush: dry run - the bridge would refuse this push: ${res.status} ${res.text}\n`);
+          return process.exit(1);
+        }
+        target = JSON.parse(res.text).notebook;
+      }
+    }
     process.stderr.write(
-      `nbpush: would ${args.replace !== undefined ? `replace cell ${args.replace} in` : `add a ${args.kind} cell to`} ${health.notebook}\n` +
+      `nbpush: would ${args.replace !== undefined ? `replace cell ${args.replace} in` : `add a ${args.kind} cell to`} ${target}\n` +
         `  options: ${search.toString() || '(defaults)'}\n` +
         `  body:    ${input.kind}\n`
     );

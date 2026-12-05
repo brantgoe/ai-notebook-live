@@ -7,6 +7,17 @@ All notable changes to AI Notebook Live are recorded here. This project follows
 Installs are manual, so nothing prompts you to upgrade — see
 [Updating](README.md#updating) for how to pick up a new version.
 
+## [Unreleased]
+
+### Fixed
+
+- **`nbpush --dry-run --notebook <part>` named the wrong notebook.** The preview
+  reported whichever notebook had focus, while the real push, carrying
+  `--notebook`, went to the one that hint picks out. The preview now asks the
+  bridge to resolve the hint exactly as a push does, so it names the real
+  destination, and it fails, as the push would, when the hint matches no open
+  notebook or several.
+
 ## [0.6.3] - 2026-09-18
 
 **No code changes.** `dist/extension.js` is byte-identical to 0.6.2 — compare the
@@ -557,6 +568,7 @@ behind your back: destroy your code, or run code you did not agree to run.
 Initial version: stream Claude-generated code into notebook cells, revise,
 explain and fix cells, and a localhost bridge for external agents.
 
+[Unreleased]: https://github.com/brantgoe/ai-notebook-live/compare/v0.6.3...HEAD
 [0.6.3]: https://github.com/brantgoe/ai-notebook-live/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/brantgoe/ai-notebook-live/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/brantgoe/ai-notebook-live/compare/v0.6.0...v0.6.1

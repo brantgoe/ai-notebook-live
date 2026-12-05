@@ -17,7 +17,7 @@ organised by what went wrong.
 
 > **What that means in practice.** Settings and the bridge API can still change
 > between versions, so read the [changelog](CHANGELOG.md) before you upgrade. It
-> is used daily by its author and has 131 tests behind it, but few other people
+> is used daily by its author and has 132 tests behind it, but few other people
 > have run it yet, so expect rough edges. Bug reports are welcome in
 > [Issues](https://github.com/brantgoe/ai-notebook-live/issues); security problems
 > go through
@@ -330,7 +330,7 @@ bridge](#the-agent-bridge).
 
 ```bash
 npm ci
-npm test          # 131 tests, no VS Code needed
+npm test          # 132 tests, no VS Code needed
 npm run build     # bundle to dist/
 npm run package   # build a .vsix
 ```

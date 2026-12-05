@@ -2192,6 +2192,60 @@ test('nbpush --dry-run works with no bridge at all', async () => {
   assert.match(r.stderr, /target:\s+unknown/);
 });
 
+test('nbpush --dry-run names the notebook --notebook picks, not the focused one', async () => {
+  // The preview printed /health's notebook - whichever had focus - while the
+  // real push carried --notebook and landed somewhere else. Seen live: a dry run
+  // naming the user's coursework notebook for a push bound for a scratch one.
+  const extension = require(path.join('..', 'extension.js'));
+  const { targetNotebook } = extension.__test;
+  const mk = (fsPath) =>
+    new vscode.NotebookDocument(
+      fsPath,
+      [{ kind: vscode.NotebookCellKind.Code, value: 'x = 1', languageId: 'python' }],
+      { metadata: { kernelspec: { language: 'python' } } }
+    );
+  const focused = mk('/w/proj/coursework.ipynb');
+  const scratch = mk('/w/proj/scratch.ipynb');
+  vscode.__test.notebooks.length = 0;
+  vscode.__test.notebooks.push(focused, scratch);
+  vscode.window.visibleNotebookEditors.length = 0;
+  vscode.window.activeNotebookEditor = { notebook: focused, selection: { start: 0, end: 1 }, revealRange() {} };
+
+  const bridge = new Bridge({
+    resolveNotebook: targetNotebook,
+    decideRun: async () => ({ run: false, reason: 'test policy' }),
+    infoDir: BRIDGE_HOME,
+    listNotebooks: () => ['coursework.ipynb', 'scratch.ipynb'],
+  });
+  await bridge.start(0);
+  try {
+    const r = await runNbpush(['--dry-run', '--notebook', 'scratch', '--code', 'x = 2'], BRIDGE_HOME);
+    assert.strictEqual(r.status, 0, `dry run failed: ${r.stderr}`);
+    assert.match(r.stderr, /would add a code cell to \S*scratch\.ipynb/);
+    assert.doesNotMatch(r.stderr, /coursework/, 'must not name the focused notebook');
+
+    // With no --notebook the focused notebook is where a push goes, so it is
+    // still the honest answer.
+    const plain = await runNbpush(['--dry-run', '--code', 'x = 2'], BRIDGE_HOME);
+    assert.strictEqual(plain.status, 0, `dry run failed: ${plain.stderr}`);
+    assert.match(plain.stderr, /would add a code cell to \S*coursework\.ipynb/);
+
+    // A hint the real push would be refused for must not preview as fine.
+    for (const hint of ['no-such-notebook', '.ipynb']) {
+      const bad = await runNbpush(['--dry-run', '--notebook', hint, '--code', 'x = 2'], BRIDGE_HOME);
+      assert.notStrictEqual(bad.status, 0, `--notebook ${hint} must not preview as fine`);
+      assert.match(bad.stderr, /would refuse/);
+    }
+
+    assert.strictEqual(focused.cellCount, 1, 'a dry run writes nothing');
+    assert.strictEqual(scratch.cellCount, 1, 'anywhere');
+  } finally {
+    await bridge.stop();
+    vscode.window.activeNotebookEditor = undefined;
+    vscode.__test.notebooks.length = 0;
+  }
+});
+
 test('a hung CLI is given up on instead of wedging the extension', async () => {
   // stream() never settling meant guard()'s finally never ran, state.active was
   // never cleared, and EVERY later command was refused for the life of the
